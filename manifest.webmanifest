@@ -1,0 +1,18 @@
+{
+  "name": "抽屉地图 · Drawer Atlas",
+  "short_name": "抽屉地图",
+  "description": "微缩沙盘式家庭物品定位与寻物雷达，3秒塞入归位，1秒脉冲寻物。",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F4EFE6",
+  "theme_color": "#F4EFE6",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

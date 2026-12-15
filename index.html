@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="day">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>抽屉地图 · Drawer Atlas — 微缩沙盘式家庭物品定位与寻物雷达</title>
+  <meta name="description" content="用微缩房间与木作抽屉沙盘解决“家里东西放哪儿了”。3秒随手塞入归位，1秒寻物雷达脉冲高亮，一键生成家人指路快照卡，纯本地隐私存储。" />
+  <meta name="theme-color" content="#F4EFE6" id="meta-theme-color" />
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Noto+Serif+SC:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell" id="app-shell">
+    <!-- Top Header -->
+    <header class="top-header">
+      <div class="brand-block">
+        <img src="./favicon.svg" alt="抽屉地图图标" class="brand-mark" width="40" height="40" />
+        <div class="brand-titles">
+          <h1>抽屉地图 · Drawer Atlas</h1>
+          <p class="brand-subtitle">微缩木作沙盘式家庭寻物雷达 · 本地隐私优先</p>
+        </div>
+      </div>
+
+      <nav class="header-actions" aria-label="全局操作">
+        <button type="button" class="btn" id="btn-quick-tuck-open" title="快速塞入物品 (Q)">
+          <span>+ 速记归位</span>
+          <kbd class="kbd-hint">Q</kbd>
+        </button>
+        <button type="button" class="btn btn-primary" id="btn-add-furniture" title="在当前房间添置家具 (F)">
+          <span>+ 添置家具</span>
+          <kbd class="kbd-hint">F</kbd>
+        </button>
+        <button type="button" class="btn" id="btn-archive-open" title="备份、导出与打印清单">
+          <span>档案与备份</span>
+        </button>
+        <button type="button" class="btn btn-icon" id="btn-sound-toggle" aria-label="切换木作音效" title="木作音效开关 (S)">
+          <span id="sound-icon-label" aria-hidden="true">🔊</span>
+        </button>
+        <button type="button" class="btn btn-icon" id="btn-theme-toggle" aria-label="切换日间与暖灯夜读模式" title="日间 / 暖灯模式 (T)">
+          <span id="theme-icon-label" aria-hidden="true">🌙</span>
+        </button>
+        <button type="button" class="btn btn-icon" id="btn-shortcuts-open" aria-label="快捷键速查" title="快捷键速查 (?)">
+          <span aria-hidden="true">?</span>
+        </button>
+      </nav>
+    </header>
+
+    <!-- Global Wayfinding Radar Search Stage -->
+    <section class="radar-stage" aria-label="寻物雷达检索">
+      <div class="radar-search-row">
+        <div class="search-input-wrap">
+          <svg class="search-lead-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7.5"></circle>
+            <path d="M20 20l-3.8-3.8"></path>
+            <circle cx="11" cy="11" r="2.5"></circle>
+          </svg>
+          <label for="radar-search-input" class="sr-only">搜索家里的物品</label>
+          <input
+            type="search"
+            id="radar-search-input"
+            class="radar-input"
+            placeholder="找什么？试试搜「护照」「体温计」「证件」「取卡针」「充电线」…"
+            autocomplete="off"
+          />
+          <div class="search-trailing-tools">
+            <button type="button" class="search-clear-btn" id="btn-search-clear" hidden>清空</button>
+            <kbd class="kbd-hint">/</kbd>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Search Results -->
+      <div class="radar-results-panel" id="radar-results-panel" hidden>
+        <div class="radar-results-header">
+          <span id="radar-results-caption">寻物雷达命中结果</span>
+          <span>点击卡片自动切房、拉开抽屉并脉冲高亮 · 回车直达首项</span>
+        </div>
+        <div class="radar-results-list" id="radar-results-list" role="list"></div>
+      </div>
+
+      <!-- Quick Filter Chips & Home Stats -->
+      <div class="radar-meta-bar">
+        <div class="quick-chips" id="quick-filter-chips" role="toolbar" aria-label="分类与状态快筛"></div>
+        <div class="inventory-summary" id="inventory-summary"></div>
+      </div>
+    </section>
+
+    <!-- Patrol Notice Strip (Expiring / Out of stock / Dusty items) -->
+    <aside class="patrol-strip" id="patrol-strip" aria-label="耗材效期与落灰巡检" hidden></aside>
+
+    <!-- Room Tabs & Drawer Batch Controls -->
+    <section class="room-bar" aria-label="房间切换与控制">
+      <div class="room-tabs" id="room-tabs" role="tablist"></div>
+      <div class="room-controls">
+        <button type="button" class="btn btn-quiet" id="btn-expand-all">全部拉开</button>
+        <button type="button" class="btn btn-quiet" id="btn-collapse-all">全部合上</button>
+        <button type="button" class="btn btn-quiet" id="btn-edit-room">房间管理</button>
+      </div>
+    </section>
+
+    <!-- Architectural Room Floorplan -->
+    <main class="room-floorplan" id="room-floorplan" aria-live="polite"></main>
+
+    <!-- Footer -->
+    <footer class="app-footer">
+      <span>提示：点击抽屉面板即可推拉 · 直接把物品标签拖到其他抽屉即可搬家 · 点击物品可生成「家人指路快照卡」</span>
+      <span>纯浏览器本地存储（localStorage），零数据上传</span>
+    </footer>
+  </div>
+
+  <!-- 1. Item Inspector Modal -->
+  <div class="modal-backdrop" id="modal-item-inspector" role="dialog" aria-modal="true" aria-labelledby="item-modal-title" hidden>
+    <div class="modal-panel">
+      <div class="modal-header">
+        <div>
+          <h2 id="item-modal-title">物品详情与位置</h2>
+          <p class="modal-subpath" id="item-modal-subpath"></p>
+        </div>
+        <button type="button" class="modal-close-btn" data-close-modal="modal-item-inspector" aria-label="关闭">×</button>
+      </div>
+
+      <form id="form-item-inspector" class="form-stack">
+        <input type="hidden" id="edit-item-id" />
+
+        <div class="field-group">
+          <label class="field-label" for="edit-item-name">物品名称</label>
+          <input type="text" id="edit-item-name" class="field-input" required maxlength="60" />
+        </div>
+
+        <div class="form-row-2">
+          <div class="field-group">
+            <label class="field-label" for="edit-item-category">所属分类</label>
+            <select id="edit-item-category" class="field-select"></select>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="edit-item-stock">余量状态</label>
+            <select id="edit-item-stock" class="field-select">
+              <option value="ok">余量正常</option>
+              <option value="low">仅剩一点</option>
+              <option value="out">已用完 · 需补货</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <div class="field-group">
+            <label class="field-label" for="edit-item-expiry">有效期限（可选，如药品/食品）</label>
+            <input type="month" id="edit-item-expiry" class="field-input" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="edit-item-destination">存放位置（可跨房搬家）</label>
+            <select id="edit-item-destination" class="field-select"></select>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="edit-item-note">收纳细节备注（如：装在深蓝拉链袋里）</label>
+          <input type="text" id="edit-item-note" class="field-input" maxlength="120" placeholder="写一句外观或袋子特征，找起来更快" />
+        </div>
+
+        <div class="patrol-strip" id="item-dust-banner" style="margin-top: 2px;">
+          <span id="item-updated-caption">最近清点时间</span>
+          <button type="button" class="patrol-link-btn" id="btn-brush-dust">✨ 擦灰 · 确认还在</button>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn-danger-quiet" id="btn-delete-item">移除物品</button>
+          <div class="modal-footer-right">
+            <button type="button" class="btn" id="btn-open-wayfinding">📍 生成指路卡</button>
+            <button type="submit" class="btn btn-primary">保存修改</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 2. Wayfinding Snapshot Card Modal -->
+  <div class="modal-backdrop" id="modal-wayfinding" role="dialog" aria-modal="true" aria-labelledby="wayfinding-modal-title" hidden>
+    <div class="modal-panel modal-panel-wide">
+      <div class="modal-header">
+        <div>
+          <h2 id="wayfinding-modal-title">家人指路快照卡</h2>
+          <p class="modal-subpath">自带柜体抽屉高亮示意图，可直接发给询问位置的家人</p>
+        </div>
+        <button type="button" class="modal-close-btn" data-close-modal="modal-wayfinding" aria-label="关闭">×</button>
+      </div>
+
+      <div class="wayfinding-preview-box">
+        <canvas id="wayfinding-canvas" class="wayfinding-canvas" width="1600" height="920"></canvas>
+      </div>
+      <div class="wayfinding-text-box" id="wayfinding-copy-preview"></div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn" id="btn-copy-wayfinding-text">复制文字口令</button>
+        <div class="modal-footer-right">
+          <button type="button" class="btn btn-primary" id="btn-download-wayfinding-png">下载高清 PNG 指路卡</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. Add / Edit Furniture Modal -->
+  <div class="modal-backdrop" id="modal-furniture-editor" role="dialog" aria-modal="true" aria-labelledby="furniture-modal-title" hidden>
+    <div class="modal-panel modal-panel-wide">
+      <div class="modal-header">
+        <div>
+          <h2 id="furniture-modal-title">添置收纳家具</h2>
+          <p class="modal-subpath">选择常见收纳容器模板，或按家里真实抽屉层数自由定制</p>
+        </div>
+        <button type="button" class="modal-close-btn" data-close-modal="modal-furniture-editor" aria-label="关闭">×</button>
+      </div>
+
+      <form id="form-furniture-editor" class="form-stack">
+        <input type="hidden" id="edit-furniture-id" />
+
+        <div class="field-group" id="archetype-picker-group">
+          <span class="field-label">快速选择容器模板</span>
+          <div class="archetype-grid" id="archetype-grid"></div>
+        </div>
+
+        <div class="form-row-2">
+          <div class="field-group">
+            <label class="field-label" for="edit-furniture-name">家具 / 容器名称</label>
+            <input type="text" id="edit-furniture-name" class="field-input" required maxlength="40" placeholder="例如：书桌右侧三层柜、电视矮柜" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="edit-furniture-layout">分格排布方式</label>
+            <select id="edit-furniture-layout" class="field-select">
+              <option value="stack">上下抽屉层叠</option>
+              <option value="grid">双列网格分仓 (2×N)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <span class="field-label">材质与外观色泽</span>
+          <div class="finish-swatches" id="finish-swatches"></div>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="edit-furniture-drawers">抽屉 / 隔层名称（每行一个，顺序对应从上到下）</label>
+          <textarea id="edit-furniture-drawers" class="field-textarea" rows="4" required placeholder="第一层浅抽屉&#10;第二层主抽屉&#10;底层深抽屉"></textarea>
+        </div>
+
+        <div class="modal-footer">
+          <div style="display:flex; gap:6px; align-items:center;">
+            <button type="button" class="btn-danger-quiet" id="btn-delete-furniture" hidden>删除此家具</button>
+            <button type="button" class="btn btn-quiet" id="btn-pack-moving-box" hidden title="将该家具内全部物品一键打包转移至搬家瓦楞纸箱">📦 打包进搬家纸箱</button>
+          </div>
+          <div class="modal-footer-right">
+            <button type="button" class="btn" data-close-modal="modal-furniture-editor">取消</button>
+            <button type="submit" class="btn btn-primary">确认保存</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 4. Global Quick Tuck Modal (Q) -->
+  <div class="modal-backdrop" id="modal-quick-tuck" role="dialog" aria-modal="true" aria-labelledby="quick-tuck-title" hidden>
+    <div class="modal-panel">
+      <div class="modal-header">
+        <div>
+          <h2 id="quick-tuck-title">3 秒速记归位</h2>
+          <p class="modal-subpath">选定抽屉后输入物品名，支持用逗号分隔一次塞入多件物品</p>
+        </div>
+        <button type="button" class="modal-close-btn" data-close-modal="modal-quick-tuck" aria-label="关闭">×</button>
+      </div>
+
+      <form id="form-quick-tuck" class="form-stack">
+        <div class="field-group">
+          <label class="field-label" for="quick-tuck-dest">放进哪个抽屉？</label>
+          <select id="quick-tuck-dest" class="field-select" required></select>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="quick-tuck-names">物品名称（多件可用逗号分隔）</label>
+          <input type="text" id="quick-tuck-names" class="field-input" required placeholder="例如：护照, 港澳通行证, 蓝壳U盘" />
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="quick-tuck-note">共同备注（可选）</label>
+          <input type="text" id="quick-tuck-note" class="field-input" placeholder="例如：放在透明拉链袋内" />
+        </div>
+
+        <div class="modal-footer">
+          <div class="modal-footer-right">
+            <button type="button" class="btn" data-close-modal="modal-quick-tuck">取消</button>
+            <button type="submit" class="btn btn-primary">塞入抽屉</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 5. Room Management Modal -->
+  <div class="modal-backdrop" id="modal-room-editor" role="dialog" aria-modal="true" aria-labelledby="room-modal-title" hidden>
+    <div class="modal-panel">
+      <div class="modal-header">
+        <div>
+          <h2 id="room-modal-title">房间管理</h2>
+          <p class="modal-subpath">重命名当前房间、新增空间区域或清理空房间</p>
+        </div>
+        <button type="button" class="modal-close-btn" data-close-modal="modal-room-editor" aria-label="关闭">×</button>
+      </div>
+
+      <form id="form-room-rename" class="form-stack">
+        <div class="field-group">
+          <label class="field-label" for="edit-room-name">当前房间名称</label>
+          <div style="display:flex; gap:8px;">
+            <input type="text" id="edit-room-name" class="field-input" required maxlength="24" />
+            <button type="submit" class="btn btn-primary">改名</button>
+          </div>
+        </div>
+      </form>
+
+      <form id="form-room-add" class="form-stack" style="margin-top:16px; padding-top:14px; border-top:1px solid var(--line-subtle);">
+        <div class="field-group">
+          <label class="field-label" for="new-room-name">新增一个房间 / 区域</label>
+          <div style="display:flex; gap:8px;">
+            <input type="text" id="new-room-name" class="field-input" maxlength="24" placeholder="例如：厨房、阳台储物柜、办公室工位" />
+            <button type="submit" class="btn">+ 新增房间</button>
+          </div>
+        </div>
+      </form>
+
+      <div class="modal-footer">
+        <button type="button" class="btn-danger-quiet" id="btn-delete-room">删除当前房间</button>
+        <div class="modal-footer-right">
+          <button type="button" class="btn" data-close-modal="modal-room-editor">完成</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6. Archive, Backup & Export Modal -->
+  <div class="modal-backdrop" id="modal-archive" role="dialog" aria-modal="true" aria-labelledby="archive-modal-title" hidden>
+    <div class="modal-panel modal-panel-wide">
+      <div class="modal-header">
+        <div>
+          <h2 id="archive-modal-title">家庭物品档案与本地备份</h2>
+          <p class="modal-subpath">所有收纳数据均保存在您的浏览器本地，可随时导出备份或打印纸质清单</p>
+        </div>
+        <button type="button" class="modal-close-btn" data-close-modal="modal-archive" aria-label="关闭">×</button>
+      </div>
+
+      <div class="archive-actions-grid">
+        <button type="button" class="archive-card-btn" id="btn-export-json">
+          <div class="archive-card-title">⬇ 导出 JSON 完整备份</div>
+          <div class="archive-card-desc">保存全部房间、抽屉结构与物品记录，方便迁移设备</div>
+        </button>
+
+        <button type="button" class="archive-card-btn" id="btn-trigger-import">
+          <div class="archive-card-title">⬆ 导入 JSON 备份恢复</div>
+          <div class="archive-card-desc">从本地 .json 备份文件恢复家庭抽屉地图</div>
+        </button>
+
+        <button type="button" class="archive-card-btn" id="btn-export-markdown">
+          <div class="archive-card-title">📝 导出 Markdown 全屋手账</div>
+          <div class="archive-card-desc">按“房间 → 家具 → 抽屉”生成结构化文本清单</div>
+        </button>
+
+        <button type="button" class="archive-card-btn" id="btn-print-checklist">
+          <div class="archive-card-title">🖨 打印纸质清点单</div>
+          <div class="archive-card-desc">自动展开所有抽屉并以简洁白底排版打印</div>
+        </button>
+
+        <button type="button" class="archive-card-btn" id="btn-reset-sample">
+          <div class="archive-card-title">🏡 载入示例房间沙盘</div>
+          <div class="archive-card-desc">恢复内置的四居室真实生活示例，体验雷达寻物</div>
+        </button>
+
+        <button type="button" class="archive-card-btn" id="btn-reset-blank">
+          <div class="archive-card-title">✨ 清空并从零搭建我家</div>
+          <div class="archive-card-desc">清空示例物品，从一间空白房间开始布置你的家</div>
+        </button>
+      </div>
+
+      <input type="file" id="file-import-json" accept="application/json,.json" hidden />
+
+      <div class="modal-footer">
+        <div class="modal-footer-right">
+          <button type="button" class="btn" data-close-modal="modal-archive">关闭</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 7. Keyboard Shortcuts Modal -->
+  <div class="modal-backdrop" id="modal-shortcuts" role="dialog" aria-modal="true" aria-labelledby="shortcuts-modal-title" hidden>
+    <div class="modal-panel">
+      <div class="modal-header">
+        <div>
+          <h2 id="shortcuts-modal-title">键盘快捷键速查</h2>
+          <p class="modal-subpath">不摸鼠标也能飞快找东西与归位</p>
+        </div>
+        <button type="button" class="modal-close-btn" data-close-modal="modal-shortcuts" aria-label="关闭">×</button>
+      </div>
+
+      <div class="shortcuts-list">
+        <div class="shortcut-item"><span>聚焦寻物雷达搜索</span><kbd class="kbd-hint">/ 或 ⌘K</kbd></div>
+        <div class="shortcut-item"><span>切换第 1～6 个房间</span><kbd class="kbd-hint">1 - 6</kbd></div>
+        <div class="shortcut-item"><span>3 秒速记塞入物品</span><kbd class="kbd-hint">Q</kbd></div>
+        <div class="shortcut-item"><span>在当前房间添置家具</span><kbd class="kbd-hint">F</kbd></div>
+        <div class="shortcut-item"><span>日间 / 暖灯夜读切换</span><kbd class="kbd-hint">T</kbd></div>
+        <div class="shortcut-item"><span>木作抽屉音效开关</span><kbd class="kbd-hint">S</kbd></div>
+        <div class="shortcut-item"><span>打开快捷键速查表</span><kbd class="kbd-hint">?</kbd></div>
+        <div class="shortcut-item"><span>关闭弹窗或清空搜索</span><kbd class="kbd-hint">Esc</kbd></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Region -->
+  <div class="toast-region" id="toast-region" aria-live="polite"></div>
+
+  <script src="./data.js"></script>
+  <script src="./audio.js"></script>
+  <script src="./wayfinding.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
